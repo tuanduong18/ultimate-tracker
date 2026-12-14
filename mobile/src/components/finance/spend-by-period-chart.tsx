@@ -1,11 +1,13 @@
+import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 
+import { IconButton } from '@/components/button';
 import { Card } from '@/components/card';
 import { EmptyState, ErrorState, LoadingState } from '@/components/states';
 import { Text } from '@/components/text';
-import { formatRange, formatSpan, fromIso, type DateRange } from '@/lib/dates';
+import { formatRange, formatSpan, fromIso, rangeLength, type DateRange } from '@/lib/dates';
 import { isEmptySelection, type CategorySelection } from '@/lib/finance/categories';
-import { granularityFor } from '@/lib/finance/overview';
+import { daysWord, defaultBarDays, groupBuckets } from '@/lib/finance/overview';
 import { loadError, usePeriodBreakdown } from '@/lib/finance/queries';
 import type { BucketSpend } from '@/lib/finance/types';
 import { formatMoney } from '@/lib/money';
@@ -14,18 +16,25 @@ import { useAppTheme } from '@/theme/theme-provider';
 
 const HEIGHT = 160;
 const AXIS = 56;
-/** A bar's slot: narrow for days, wide enough for "3 – 9 Nov" under a week. */
-const SLOT = { day: 28, week: 72 } as const;
+/** A bar's slot: narrow for a day's date, wide enough for "3 – 9 Nov" under a wider bar. */
+const SLOT = { day: 28, span: 72 } as const;
 
 /**
- * How spending moved over the range — the phone's twin of the web's "Spending amount": a bar per
- * day for a month or less, per week beyond, so a bar is never a sliver. Change over time is what
- * bars are for. When the bars don't fit, they scroll sideways while the axis stays put.
+ * How spending moved over the range — the phone's twin of the web's "Spending amount": one bar
+ * per however many days the stepper under it says, starting at a day for a month or less and a
+ * week beyond, so a bar is never a sliver. Change over time is what bars are for. When the bars
+ * don't fit, they scroll sideways while the axis stays put.
+ *
+ * The API is always asked for days; the bars are added up here (groupBuckets), so the stepper is
+ * instant and never reloads. Its pick lasts while the screen is open and survives a new range,
+ * shortened to fit one it no longer fits. The stepper sits under the bars rather than with the
+ * shared range above both charts, because only this chart has bars.
  *
  * Drawn with plain views rather than a chart library: a bar is a rectangle, and views keep the
  * labels as real text that grows with the font size. The bar is the accent's soft tint capped in
  * the accent, the web's gradient made solid; the dashed grid marks zero, half and the top. Every
- * bar with spend is read out by TalkBack in words, since a picture of bars says nothing to it.
+ * bar with spend is read out by TalkBack in words, since a picture of bars says nothing to it;
+ * the stepper's buttons stay separate targets, outside that one spoken summary.
  */
 export function SpendByPeriodChart({
   range,
@@ -38,9 +47,11 @@ export function SpendByPeriodChart({
   ready?: boolean;
 }) {
   const { colors } = useAppTheme();
+  const [pick, setPick] = useState<number | null>(null);
   const nothing = isEmptySelection(selection);
-  const granularity = granularityFor(range);
-  const breakdown = usePeriodBreakdown(range, granularity, selection, ready && !nothing);
+  const longest = rangeLength(range);
+  const days = Math.min(pick ?? defaultBarDays(range), longest);
+  const breakdown = usePeriodBreakdown(range, 'day', selection, ready && !nothing);
 
   if (nothing) return <EmptyState icon="filter_list" message="No categories selected." />;
   if (breakdown.isPending) return <LoadingState rows={2} />;
@@ -53,7 +64,7 @@ export function SpendByPeriodChart({
     );
   }
 
-  const buckets = breakdown.data?.buckets ?? [];
+  const buckets = groupBuckets(breakdown.data?.buckets ?? [], days);
   const currency = breakdown.data?.currency ?? 'USD';
   const most = Math.max(0, ...buckets.map((bucket) => Number(bucket.spent)));
   if (most <= 0) {
@@ -61,7 +72,7 @@ export function SpendByPeriodChart({
   }
 
   const top = niceCeiling(most);
-  const slot = SLOT[granularity];
+  const slot = days === 1 ? SLOT.day : SLOT.span;
   const spoken = buckets
     .filter((bucket) => Number(bucket.spent) > 0)
     .map(
@@ -69,14 +80,19 @@ export function SpendByPeriodChart({
         `${formatSpan(bucket.starts_on, bucket.ends_on)}: ${formatMoney(bucket.spent, currency)}`
     )
     .join('; ');
+  const step = (by: number) => {
+    const next = days + by;
+    if (next >= 1 && next <= longest) setPick(next);
+  };
 
   return (
-    <Card
-      style={{ padding: SPACE.lg, gap: SPACE.sm }}
-      accessible
-      accessibilityLabel={`Spending by ${granularity}, ${formatRange(range)}. ${spoken}.`}
-    >
-      <View style={{ flexDirection: 'row' }} importantForAccessibility="no-hide-descendants">
+    <Card style={{ padding: SPACE.lg, gap: SPACE.sm }}>
+      {/* The bars are one spoken summary; the stepper below stays outside it, as real buttons. */}
+      <View
+        style={{ flexDirection: 'row' }}
+        accessible
+        accessibilityLabel={`Spending by ${days === 1 ? 'day' : daysWord(days)}, ${formatRange(range)}. ${spoken}.`}
+      >
         <View style={{ width: AXIS, height: HEIGHT, justifyContent: 'space-between' }}>
           {[top, top / 2, 0].map((value) => (
             <Text
@@ -121,7 +137,7 @@ export function SpendByPeriodChart({
                   numberOfLines={1}
                   style={{ width: slot, textAlign: 'center' }}
                 >
-                  {granularity === 'day'
+                  {days === 1
                     ? (fromIso(bucket.starts_on)?.getDate() ?? '')
                     : formatSpan(bucket.starts_on, bucket.ends_on)}
                 </Text>
@@ -130,9 +146,46 @@ export function SpendByPeriodChart({
           </View>
         </ScrollView>
       </View>
-      <Text variant="caption" tone="fgMuted" importantForAccessibility="no">
-        {formatRange(range)} · by {granularity}
-      </Text>
+      {/* Wraps under the largest font sizes: the stepper drops below the range, whole. */}
+      <View
+        style={{
+          flexDirection: 'row',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          columnGap: SPACE.sm,
+        }}
+      >
+        <Text variant="caption" tone="fgMuted" importantForAccessibility="no">
+          {formatRange(range)}
+        </Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <Text variant="caption" tone="fgMuted">
+            Each bar
+          </Text>
+          <IconButton
+            icon="remove"
+            label="Fewer days per bar"
+            tone="primary"
+            disabled={days <= 1}
+            onPress={() => step(-1)}
+          />
+          <Text
+            variant="bodyStrong"
+            accessibilityLiveRegion="polite"
+            style={{ minWidth: 56, textAlign: 'center', fontVariant: ['tabular-nums'] }}
+          >
+            {daysWord(days)}
+          </Text>
+          <IconButton
+            icon="add"
+            label="More days per bar"
+            tone="primary"
+            disabled={days >= longest}
+            onPress={() => step(1)}
+          />
+        </View>
+      </View>
     </Card>
   );
 }

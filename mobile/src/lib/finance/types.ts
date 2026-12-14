@@ -90,7 +90,10 @@ export type CategoryBreakdown = Api.CategoryBreakdownRead;
 /** How wide one bar of the spending chart is. */
 export type Granularity = Api.PeriodBreakdownRead['granularity'];
 
-/** One bar. A week bucket can be under seven days where the range clips it. */
+/**
+ * One bucket of spend. The chart asks for days and adds them into bars of the width the stepper
+ * says (groupBuckets in overview.ts), so a bar is a bucket of several days.
+ */
 export type BucketSpend = Api.BucketSpendRead;
 
 /**

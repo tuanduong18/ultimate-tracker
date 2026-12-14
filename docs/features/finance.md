@@ -35,9 +35,10 @@ are deliberately out of scope — see [Out of scope](#out-of-scope).
 - Budget alerts — a notification when a budget reaches its early warning (80% by default, or
   off) and when it reaches its cap, from an hourly scheduled job. See
   [Budget alerts](#budget-alerts).
-- Breakdowns — spend by category and spend by period (day or week buckets), both filterable by
-  category and comparable across two date ranges. The charts open on a saved list of
-  categories, kept on the account. See [The charts' starting categories](#the-charts-starting-categories).
+- Breakdowns — spend by category and spend by period (bars of as many days as the person picks),
+  both filterable by category and comparable across two date ranges. The charts open on a saved
+  list of categories, kept on the account. See
+  [The charts' starting categories](#the-charts-starting-categories) and [Days per bar](#days-per-bar).
 - Finance pages — tabs under the Finance title: **Overview** (summary tiles, the two comparison
   charts, the latest expenses and budget progress), **Transactions**, **Budgets**,
   **Subscriptions**, **Categories**. Expenses are added from the Add expense dialog beside the
@@ -557,7 +558,7 @@ An id that is not the user's (or no longer exists) is `404 NOT_FOUND`; an id nam
 
 ## The charts' starting categories
 
-**Status: built on both clients** (asked for 2026-11-22). One big, steady cost — rent — flattens
+**Status: built on both clients** (2026-11-22). One big, steady cost — rent — flattens
 every other slice of the ring and every bar, and the charts used to need it unticked by hand on
 each visit, on each device. Now the list the charts open on is saved on the account.
 
@@ -592,6 +593,38 @@ likeliest one is a category deleted on the other device since this one loaded, w
 fail the save, and only the user's own ids are ever stored. An id whose category is deleted later
 can linger (an array holds no foreign key); the clients ignore ids they don't have, and the next
 save drops it.
+
+---
+
+## Days per bar
+
+**Status: built on both clients** (2026-12-13). The spending-over-time chart used to
+pick its bar width itself: a bar a day for a month or less, a calendar week (Monday to Sunday)
+beyond. Daily bars of a lumpy month are mostly slivers around a few spikes, and the right width
+depends on the spending as much as on the range, so the width is now the person's.
+
+- **A stepper beside the chart: "Each bar − 3 days +".** Any number of days from one to the
+  whole range. On the web it sits in the chart's own row of controls, beside its category filter;
+  on the phone, under the bars, since the range and filter above are shared by both charts and
+  only this one has bars.
+- **Where it starts**: a day for a range of a month or less, seven days beyond — the old rule, so
+  nothing looks different until the stepper is touched.
+- **Bars count from the range's first day.** The last bar keeps whatever days are left and can be
+  shorter; every bar's label names the days it covers ("29 – 31 Aug"), so a short one reads as
+  short for a reason. Seven-day bars are no longer calendar weeks: they start on the range's first
+  day, not on a Monday.
+- **The pick lasts while the page or screen is open**, like the range, and is not saved. A new
+  range keeps it, shortened to the range's length if it no longer fits, and back once a range is
+  long enough again.
+- **The amounts are exact.** Each bar adds its days' totals as money strings, never as floats, so
+  the tooltip on the web and what TalkBack reads on the phone are the cents the API sent.
+
+### API
+
+No change. Both clients now always ask `GET /finance/summary/by-period` for
+`granularity=day` and add the days into bars themselves, so changing the width never reloads.
+A year of days is 366 small rows. The API's `week` granularity stays, but neither client asks for
+it any more.
 
 ---
 
@@ -668,6 +701,8 @@ little as rates move. That is an accepted trade-off for a personal tracker.
   stored on the account.
 - **[Ahead of any release]** The charts' starting categories — a list saved from either client's
   chart filter, stored on the account, that every chart opens without.
+- **[Ahead of any release]** Days per bar — the spending-over-time chart's bar width, any number
+  of days from one to the whole range, picked beside the chart.
 
 ### Planned
 

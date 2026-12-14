@@ -1,10 +1,10 @@
-/** The range picker shared by both charts, and how it picks a bar width. */
+/** The range picker shared by both charts. */
 
 import { fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { granularityFor, RangeControls, RangeNav } from '@/components/finance/range-control';
+import { RangeControls, RangeNav } from '@/components/finance/range-control';
 import type { DateRange } from '@/lib/dates';
 import { RANGE } from '@/tests/support/finance';
 
@@ -102,17 +102,5 @@ describe('RangeNav with RangeControls', () => {
     expect(screen.getByLabelText('Range start')).toHaveValue('2026-08-17');
     expect(screen.getByLabelText('Range end')).toHaveValue('2026-08-23');
     expect(screen.getByRole('button', { name: 'Week' })).toHaveAttribute('aria-pressed', 'true');
-  });
-});
-
-describe('granularityFor', () => {
-  it('uses day bars for a week and a month', () => {
-    expect(granularityFor({ start: '2026-08-03', end: '2026-08-09' })).toBe('day');
-    expect(granularityFor({ start: '2026-08-01', end: '2026-08-31' })).toBe('day');
-  });
-
-  it('switches to week bars once daily ones would be unreadable', () => {
-    // A quarter of daily bars is ninety of them, each about a pixel wide.
-    expect(granularityFor({ start: '2026-07-01', end: '2026-09-30' })).toBe('week');
   });
 });

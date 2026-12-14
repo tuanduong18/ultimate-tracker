@@ -7,7 +7,6 @@ import {
   isCalendarMonth,
   isCalendarWeek,
   monthRange,
-  rangeLength,
   shiftRange,
   weekRange,
   type DateRange,
@@ -130,15 +129,4 @@ export function RangeControls({
       {children && <div className="ml-auto">{children}</div>}
     </div>
   );
-}
-
-/**
- * Bar width for a range: days while that stays readable, weeks beyond.
- *
- * Chosen here rather than by the user because it is a consequence of the range
- * they already picked. Ten weeks of daily bars is seventy of them, each a pixel
- * wide, which answers nothing.
- */
-export function granularityFor(range: DateRange): 'day' | 'week' {
-  return rangeLength(range) <= 31 ? 'day' : 'week';
 }
