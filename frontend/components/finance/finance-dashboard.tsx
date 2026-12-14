@@ -10,7 +10,6 @@ import {
   type CategorySelection,
   type ChartDefaults,
 } from '@/components/finance/category-filter';
-import { granularityFor } from '@/components/finance/range-control';
 import { SpendByCategoryChart } from '@/components/finance/spend-by-category-chart';
 import { SpendByPeriodChart } from '@/components/finance/spend-by-period-chart';
 import { SummaryTiles } from '@/components/finance/summary-tiles';
@@ -115,10 +114,12 @@ export function FinanceDashboard() {
           `&end_date=${previousCategoryRange.end}${categoryFilter}`
       : null
   );
+  // Always by day: the chart adds days up into bars as wide as the person picks
+  // (spend-by-period-chart.tsx), so changing the width never asks again.
   const byPeriod = useResource<PeriodBreakdown>(
     ready
       ? `/finance/summary/by-period?start_date=${periodRange.start}&end_date=${periodRange.end}` +
-          `&granularity=${granularityFor(periodRange)}${selectionQuery(periodSelection)}`
+          `&granularity=day${selectionQuery(periodSelection)}`
       : null
   );
 

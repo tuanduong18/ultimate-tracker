@@ -1,12 +1,14 @@
 import {
-  granularityFor,
+  daysWord,
+  defaultBarDays,
+  groupBuckets,
   nextRenewal,
   OTHERS_COLOUR,
   share,
   spendingChange,
   toRows,
 } from '@/lib/finance/overview';
-import type { CategoryBreakdown, Subscription } from '@/lib/finance/types';
+import type { BucketSpend, CategoryBreakdown, Subscription } from '@/lib/finance/types';
 import { NEUTRAL_COLOUR } from '@/lib/tint';
 
 const BEFORE = { start: '2026-10-01', end: '2026-10-07' };
@@ -59,10 +61,46 @@ describe('nextRenewal', () => {
   });
 });
 
-describe('granularityFor', () => {
-  it('draws days for a month or less and weeks beyond', () => {
-    expect(granularityFor({ start: '2026-10-01', end: '2026-10-31' })).toBe('day');
-    expect(granularityFor({ start: '2026-10-01', end: '2026-11-30' })).toBe('week');
+describe('defaultBarDays', () => {
+  it('starts at a day a bar for a month or less and a week beyond', () => {
+    expect(defaultBarDays({ start: '2026-10-01', end: '2026-10-31' })).toBe(1);
+    expect(defaultBarDays({ start: '2026-10-01', end: '2026-11-30' })).toBe(7);
+  });
+});
+
+describe('groupBuckets', () => {
+  const days = (spent: string[]): BucketSpend[] =>
+    spent.map((amount, index) => {
+      const iso = `2026-11-0${index + 1}`;
+      return { starts_on: iso, ends_on: iso, spent: amount };
+    });
+
+  it('adds the days of each bar exactly, as money strings', () => {
+    expect(groupBuckets(days(['0.10', '0.20', '1.000', '2.5']), 2)).toEqual([
+      { starts_on: '2026-11-01', ends_on: '2026-11-02', spent: '0.30' },
+      { starts_on: '2026-11-03', ends_on: '2026-11-04', spent: '3.500' },
+    ]);
+  });
+
+  it('counts from the first day and leaves the last bar short', () => {
+    const bars = groupBuckets(days(['1', '1', '1', '1', '1']), 3);
+    expect(bars.map((bar) => [bar.starts_on, bar.ends_on, bar.spent])).toEqual([
+      ['2026-11-01', '2026-11-03', '3'],
+      ['2026-11-04', '2026-11-05', '2'],
+    ]);
+  });
+
+  it('leaves daily buckets alone at one day a bar', () => {
+    const input = days(['4.000', '0.000']);
+    expect(groupBuckets(input, 1)).toEqual(input);
+    expect(groupBuckets([], 5)).toEqual([]);
+  });
+});
+
+describe('daysWord', () => {
+  it('says a bar’s width the way the web does', () => {
+    expect(daysWord(1)).toBe('1 day');
+    expect(daysWord(3)).toBe('3 days');
   });
 });
 

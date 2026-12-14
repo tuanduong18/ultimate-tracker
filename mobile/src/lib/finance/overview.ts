@@ -1,6 +1,6 @@
 import { daysUntil, formatSpan, rangeLength, type DateRange } from '@/lib/dates';
 import { isLive } from '@/lib/finance/subscriptions';
-import type { CategoryBreakdown, Granularity, Subscription } from '@/lib/finance/types';
+import type { BucketSpend, CategoryBreakdown, Subscription } from '@/lib/finance/types';
 import { sumAmounts } from '@/lib/money';
 import { NEUTRAL_COLOUR } from '@/lib/tint';
 
@@ -51,9 +51,37 @@ export function nextRenewal(
   };
 }
 
-/** Bars by day for a month or less, by week beyond — so a bar is never a sliver. */
-export function granularityFor(range: DateRange): Granularity {
-  return rangeLength(range) <= 31 ? 'day' : 'week';
+/**
+ * How many days a bar covers until the person picks: one for a month or less, seven beyond, so a
+ * bar is never a sliver. The stepper under the chart takes it anywhere from one day to the whole
+ * range.
+ */
+export function defaultBarDays(range: DateRange): number {
+  return rangeLength(range) <= 31 ? 1 : 7;
+}
+
+/**
+ * Daily buckets added up `days` at a time, counted from the range's first day. The last bar keeps
+ * whatever days are left, and its label names them, so a short one reads as short for a reason.
+ * Amounts are added as strings, never floats: TalkBack reads the sums out, to the cent.
+ */
+export function groupBuckets(daily: readonly BucketSpend[], days: number): BucketSpend[] {
+  const size = Math.max(1, Math.floor(days));
+  const bars: BucketSpend[] = [];
+  for (let first = 0; first < daily.length; first += size) {
+    const group = daily.slice(first, first + size);
+    bars.push({
+      starts_on: group[0].starts_on,
+      ends_on: group[group.length - 1].ends_on,
+      spent: size === 1 ? group[0].spent : sumAmounts(group.map((bucket) => bucket.spent)),
+    });
+  }
+  return bars;
+}
+
+/** "1 day", "3 days" — a bar's width in words, the same as on the web. */
+export function daysWord(days: number): string {
+  return days === 1 ? '1 day' : `${days} days`;
 }
 
 /** Named slices before the rest fold into "Others (n)" — five marks in all, the most a ring holds. */

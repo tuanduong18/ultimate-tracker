@@ -5,9 +5,9 @@ import type { Category } from '@/lib/types/finance';
  * order (the API returns them arranged), then "Uncategorised" last.
  *
  * Uncategorised used to come first, and so was what every new expense started
- * on. It is a fallback, not a choice anyone makes on purpose — the user's call
- * (2026-11-06): it belongs at the end, and the top of their own order is the
- * likeliest category for the next entry.
+ * on. It is a fallback, not a choice anyone makes on purpose, so since
+ * 2026-11-06 it comes last: the top of the person's own order is the likeliest
+ * category for the next entry.
  */
 export function CategoryOptions({ categories }: { categories: Category[] }) {
   return (
