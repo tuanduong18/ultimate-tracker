@@ -35,13 +35,18 @@ updates:
   # Grouped like /frontend, so a breaking major waits in its own PR instead of
   # holding up the routine updates (as two majors did in #123).
   #
-  # Each ignore rule stops a PR that would fail CI. An Expo SDK fixes the
-  # versions of two sets of packages: native modules (bundledNativeModules.json
-  # in the expo package) and the tooling it was tested with ("related packages",
-  # which expo-doctor fetches from Expo's versions API). CI's expo-doctor step
-  # fails as soon as one drifts; `npx expo install --check` lists what the SDK
-  # expects. Those move together in a deliberate SDK upgrade PR instead
-  # (`npx expo install expo@^<next> --fix`).
+  # Each ignore rule stops a PR that would fail CI or strand the installed
+  # APKs. An Expo SDK fixes the versions of two sets of packages: native
+  # modules (bundledNativeModules.json in the expo package) and the tooling it
+  # was tested with ("related packages", from Expo's versions API). CI's
+  # expo-doctor step checks the first against the installed expo package.
+  #
+  # Native packages don't move one PR at a time, patches included: any change
+  # to native code changes the app's runtime version (its native fingerprint),
+  # and over-the-air updates then stop reaching every APK already installed
+  # until a new one is built and sideloaded. They move together, right before
+  # a planned native build: `npx expo install --fix` for Expo's latest patches,
+  # or `npx expo install expo@^<next> --fix` for the next SDK.
   #
   # typescript needs no rule: package.json excludes it from Expo's check
   # (expo.install.exclude), so it runs ahead of the SDK's ~6.0.3, and CI's tsc
@@ -75,19 +80,14 @@ updates:
       - dependency-name: "react-native"
       - dependency-name: "@types/jest"
       # Every Expo package (expo, the expo-* modules, jest-expo) is versioned
-      # with the SDK: 58.x.y belongs to SDK 58. Expo's list allows its modules
-      # patch releases only (~58.0.x), and modules do ship minors mid-SDK
-      # (expo-router 56.1.x during SDK 56), so a minor fails expo-doctor and a
-      # major is the next SDK. Patches still come through.
+      # with the SDK: 58.x.y belongs to SDK 58. Most carry native code, and the
+      # rest move with them (jest-expo matches the SDK's React Native).
       - dependency-name: "*expo*"
-        update-types: ["version-update:semver-minor", "version-update:semver-major"]
-      # Expo's list pins its React Native libraries to patches too
-      # (react-native-safe-area-context ~5.10.1, react-native-screens ~4.30.1),
-      # and safe-area-context 5.11.1 is already out. A react-native-* library
-      # added later that isn't on Expo's list is held to patches as well; take
-      # its minors by hand.
+      # React Native libraries carry native code (react-native-screens,
+      # -reanimated, -svg, -worklets, the date picker). A react-native-* library
+      # added later that is JavaScript only can be taken by hand.
       - dependency-name: "react-native-*"
-        update-types: ["version-update:semver-minor", "version-update:semver-major"]
+      - dependency-name: "@react-native-community/*"
       # Expo's related packages allow these patch releases only (jest ~30.5.2,
       # @types/react ~19.3.0), so a minor fails expo-doctor. A major couldn't
       # work anyway: jest-expo 58 requires jest ^29 || ^30, and @types/react 20
@@ -139,3 +139,9 @@ updates:
       docker:
         patterns: ["*"]
         update-types: [major, minor, patch]
+    ignore:
+      # The image's Python is the one production runs, and it moves with CI's
+      # setup-python (backend-ci.yml) in one deliberate PR: a Dockerfile on 3.15
+      # alone would deploy a Python no test has run on (#145).
+      - dependency-name: "python"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]

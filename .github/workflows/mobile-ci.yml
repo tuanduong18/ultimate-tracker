@@ -89,16 +89,29 @@ jobs:
       - name: Run tests
         run: npm run test -- --ci
 
-      # Every package at the version this Expo SDK expects. Catches a Dependabot
-      # bump that compiles but would break the native build.
+      # Every native package at the version the installed Expo SDK lists
+      # (node_modules/expo/bundledNativeModules.json). Catches a Dependabot bump
+      # that compiles but would break the native build — the date picker 9.3.0
+      # in #155, for one.
+      #
+      # Offline, so the answer depends on the lockfile and nothing else. Online,
+      # the doctor compares with Expo's live versions API instead, and a patch
+      # Expo publishes overnight turned every mobile PR red with no change in
+      # the repo (19 Nov and 13 Dec 2026). Taking those patches is a native
+      # change: it needs a new APK before over-the-air updates reach phones
+      # again, so they wait for the next native build and arrive together
+      # (`npx expo install --fix`), not one per PR. Offline, the doctor also
+      # skips the tooling Expo lists (jest, @types/react); Dependabot's ignore
+      # rules hold those to patches.
       #
       # Pinned exactly: npx downloads this at run time, so a floating `@1` runs
       # whatever was published a minute ago. 1.21.7 (11 Nov 2026) shipped without
       # its `@expo/env` dependency and crashed on start, which would have failed
-      # every PR that touched mobile/. The checks themselves still come from
-      # Expo's versions API, so an older doctor does not go stale. Bump by hand
-      # after `npx expo-doctor@<new>` passes in mobile/.
+      # every PR that touched mobile/. Bump by hand after
+      # `EXPO_OFFLINE=1 npx expo-doctor@<new>` passes in mobile/.
       - name: Check Expo dependencies
+        env:
+          EXPO_OFFLINE: "1"
         run: npx expo-doctor@1.21.6
 
       # Bundles the JavaScript for Android: catches import and Metro errors
